@@ -104,6 +104,81 @@ taker_buy_quote_volume   = sum
 
 Derived candle boundaries must be explicitly defined and reproducible.
 
+### Fixed-length pattern windows
+
+Pattern windows are generated from the canonical dataset without changing
+or duplicating its candle observations. `WINDOW_SIZE` is a positive,
+configurable candle count and currently defaults to 60; 60 is an initial
+research value, not an assumed optimum. The sliding stride is one candle.
+
+A window contains exactly `WINDOW_SIZE` complete, valid candles from one
+chronologically consecutive H4 run. Adjacent `timestamp_open` values must
+differ by 14400 seconds, and each `timestamp_close` is the exclusive
+`timestamp_open + 14400` boundary. Missing expected candles and invalid or
+incomplete rows split runs; windows never bridge those boundaries and no
+missing candle is fabricated or interpolated. Only full windows are
+emitted. A run of length `L` contributes
+`max(0, L - WINDOW_SIZE + 1)` windows.
+
+Persist one manifest record per window. The manifest identifies the exact
+canonical source using its repository-relative path and SHA-256 checksum,
+and references the half-open zero-based source data-row range (header
+excluded). It records the window size, stride, provenance, source row
+bounds, first and last open timestamps, and final exclusive close
+timestamp. It must not contain copied OHLCV values. Reconstructing a
+window requires verifying the source checksum and validating the referenced
+rows' timestamps. Duplicate or non-monotonic source timestamps fail
+generation rather than being silently repaired.
+
+### Baseline window normalization
+
+The Task 2 baseline is calculated independently for every 60-candle
+manifest window. Let `first_close` be the close of that window's first
+candle. Divide each candle's open, high, low, and close by `first_close`;
+the first normalized close is 1.0. Volume is excluded. No statistics or
+candles outside that individual window participate in normalization.
+
+Write a deterministic JSON Lines file in `data/processed/`, separate
+from both the canonical dataset and the Task 1 manifest. Each record
+represents one window and contains its `window_id`, canonical source path
+and SHA-256, half-open source row bounds, and an ordered
+`normalized_ohlc` array.
+The `normalized_ohlc` array contains one four-number array per candle in
+`[normalized_open, normalized_high, normalized_low, normalized_close]`
+order. Array order corresponds to source-row order; the window ID and
+source row bounds preserve the link to the manifest and canonical data.
+Invalid or non-finite prices and non-finite normalized results fail rather
+than being written.
+
+### Baseline pattern similarity
+
+Compare normalized 60-candle windows by preserving candle and OHLC order,
+flattening each 60 × 4 representation to 240 values, and calculating
+Euclidean distance. Lower distance means greater similarity; identical
+representations have distance zero. No OHLC field is weighted differently.
+
+The historical search accepts a query `window_id`, ranks other normalized
+windows by this distance, and excludes any candidate whose half-open
+canonical source-row range overlaps the query range. Results include rank,
+distance, ID, row bounds, and timestamp bounds; the default limit is 10.
+An explicit distinct-match option greedily keeps the best-ranked results
+whose canonical source-row ranges do not overlap one another. The default
+search remains unchanged, and the distinct search reports the number of
+candidates skipped because they overlap an accepted match.
+
+### Retrospective post-match outcomes
+
+The Task 6 outcome analysis runs only after Task 5 has returned its final
+ranked and selected matches. It does not participate in normalization,
+distance calculation, ranking, query-overlap exclusion, or distinct-match
+selection. For each selected match, use its final candle close as the
+baseline and calculate close-to-close returns to the 6th, 18th, and 42nd
+subsequent H4 closes. A horizon is unavailable if any candle boundary from
+the matched window through that target is not H4-continuous or if the
+canonical dataset ends first. Missing candles are never skipped,
+interpolated, or fabricated. These retrospective outcomes are not
+predictions or trading signals and are stored only outside canonical data.
+
 ### ML rule
 
 The canonical dataset contains market observations only.

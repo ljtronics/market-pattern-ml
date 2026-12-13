@@ -166,3 +166,147 @@ Raw provider data must remain unchanged.
 
 Future changes to the research timeframe require a new decision
 rather than silently modifying this decision.
+
+## D005 - Phase 1 H4 Pattern-Window Manifest
+
+Status: Approved
+
+Decision:
+
+Generate fixed-length pattern windows from the approved canonical
+Bitstamp BTCUSD spot H4 dataset. `WINDOW_SIZE` is configurable and
+defaults to 60 candles as an initial research value; this does not
+assume that 60 is optimal. The sliding stride is one candle.
+
+Only complete, valid candles in chronological H4 continuity may form a
+window. Every adjacent open timestamp must differ by 14400 seconds.
+Missing candles, invalid rows, and incomplete rows split continuous runs.
+Windows must never bridge, interpolate, or fabricate missing observations.
+Only full windows are emitted.
+
+Persist one manifest record per window. The manifest references the exact
+canonical dataset using its repository-relative path and SHA-256 checksum,
+and the half-open zero-based source data-row range, excluding the header.
+It records sufficient provenance and timestamp bounds to identify,
+reconstruct, and validate a window, but contains no duplicated candle
+OHLCV observations. The canonical dataset remains the single source of
+truth.
+
+Duplicate and non-monotonic timestamps fail window generation rather
+than being silently deduplicated or reordered.
+
+Reason:
+
+Fixed-length windows provide the first historical pattern-similarity
+baseline input while preserving canonical source data and making every
+window reproducible and auditable.
+
+## D006 - First-Close OHLC Window Normalization
+
+Status: Approved
+
+Decision:
+
+For each existing 60-candle manifest window, divide every candle's open,
+high, low, and close by that window's first candle close. The first
+normalized close is therefore 1.0. Volume is excluded. The reference price
+is derived only from candles in that individual window; no dataset-wide
+statistics or candles outside the window are used.
+
+Write one deterministic JSON Lines record per manifest window to a
+separate normalized representation. Each record retains the `window_id`,
+canonical source path and SHA-256, and source row bounds. Its ordered
+`normalized_ohlc` array contains one four-number array per candle in
+`[open, high, low, close]` order. The canonical dataset and Task 1 manifest
+remain unchanged.
+
+Invalid, non-finite, zero, or negative OHLC values and non-finite
+normalized results fail normalization rather than being emitted.
+
+Reason:
+
+First-close scaling is a transparent baseline for comparing the relative
+OHLC shape of windows at different absolute price levels. A per-window
+representation preserves the Task 1 provenance link without copying the
+canonical candle records or adding volume.
+
+## D007 - Euclidean Pattern-Similarity Baseline
+
+Status: Approved
+
+Decision:
+
+Compare normalized 60-candle OHLC windows by preserving candle order and
+`[open, high, low, close]` order, flattening each window to 240 values,
+and calculating Euclidean distance. Lower distance indicates greater
+similarity, identical representations have distance zero, and no OHLC
+field receives additional weighting.
+
+Reason:
+
+Euclidean distance provides a simple, deterministic, and symmetric initial
+baseline for the existing normalized representation. More complex
+similarity methods remain out of scope until evaluated in later tasks.
+
+## D008 - Historical Pattern Search Baseline
+
+Status: Approved
+
+Decision:
+
+Search the normalized-window dataset for the nearest patterns to a selected
+`window_id` using the D007 Euclidean distance. Exclude the query window and
+all other windows whose half-open canonical source-row ranges overlap the
+query range. Rank eligible results by ascending distance, breaking ties by
+`window_id`; return up to 10 matches by default with their source-row and
+timestamp bounds.
+
+Reason:
+
+Overlapping sliding windows share canonical observations with the query and
+are therefore excluded from this baseline search. Task 5 reports pattern
+similarity only; D010 defines a separate, downstream retrospective outcome
+analysis that cannot affect search.
+
+## D009 - Distinct Historical Pattern Matches
+
+Status: Approved
+
+Decision:
+
+Keep the D008 search behavior as the default. An explicit distinct-match
+option returns up to the requested number of matches with pairwise
+non-overlapping half-open canonical source-row ranges. Candidates are
+considered by ascending Euclidean distance and then `window_id`; greedily
+accept each candidate that does not overlap an accepted result. Query-range
+exclusion remains unchanged. Report the number of candidates skipped due to
+overlap with an accepted match.
+
+Reason:
+
+Distinct historical episodes avoid returning multiple near-identical
+sliding windows from one source segment without changing the existing
+similarity metric or default API behavior.
+
+## D010 - Retrospective Post-Match Historical Outcomes
+
+Status: Approved
+
+Decision:
+
+First complete the D008/D009 search, including ranking, query-overlap
+exclusion, and distinct-match selection. Only after the selected matches
+are fixed, measure close-to-close returns from each match's final candle
+close to the 6th, 18th, and 42nd subsequent H4 closes (24 hours, 3 days,
+and 7 days). Do not rerank or filter matches using outcomes.
+
+A horizon is unavailable if the canonical dataset ends before its target
+candle or any H4 gap occurs between the matched window and that target.
+Never skip or interpolate missing candles. Keep outcomes separate from
+canonical market data; this is retrospective analysis, not a prediction or
+trading signal.
+
+Reason:
+
+Report what followed historically similar episodes while strictly
+separating outcome inspection from all match-selection operations.

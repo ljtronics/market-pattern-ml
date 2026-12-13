@@ -4,7 +4,7 @@ Status: Superseded by D004
 
 Decision:
 
-For Phase 1, use 1-minute OHLCV data as the canonical raw
+The original decision was to use 1-minute OHLCV data as the canonical raw
 cryptocurrency market-data granularity where reliable 1-minute
 data is available.
 
@@ -74,14 +74,14 @@ Rules:
 - ML features, labels, future returns, embeddings, cluster IDs and
   predictions must remain outside the canonical market dataset.
 
-  ## D003 - Initial Phase 1 Market Dataset
+## D003 - Initial Phase 1 Market Dataset
 
-Status: Approved
+Status: Superseded by D004
 
 Proposed decision:
 
 Use Bitstamp BTC/USD spot-market data as the initial Phase 1
-research dataset.
+research dataset, with 1-minute candles.
 
 Configuration:
 
@@ -117,11 +117,11 @@ chosen Bitstamp data source.
 Status: Approved
 
 Supersedes:
-D001
+D001 and D003
 
 Decision:
 
-Use Bitstamp BTC/USD spot 4-hour OHLCV data as the canonical
+Use Bitstamp BTCUSD spot 4-hour OHLCV data as the approved canonical
 market dataset for Phase 1.
 
 Configuration:
@@ -138,8 +138,9 @@ Timezone: UTC
 
 Verified historical coverage:
 
-The project probe demonstrated usable 4-hour BTC/USD observations
-from 2013-01-01 00:00:00 UTC.
+The configured canonical dataset begins on 2011-09-01 UTC. The project
+probe demonstrated usable 4-hour BTC/USD observations from
+2013-01-01 00:00:00 UTC.
 
 The probe did not demonstrate usable 4-hour observations during
 the tested 2012 period.

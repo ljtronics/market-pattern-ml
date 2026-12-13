@@ -26,118 +26,66 @@ ML experiments must be reproducible.
 Changing a major architectural decision requires documenting the
 reason in DECISIONS.md.
 
-###### 1.Canonical Market Data Schema
+###### 1. Canonical Market Data Schema
 
 The canonical market dataset represents one completed market candle
-per row.
+per row. The approved Phase 1 dataset is Bitstamp BTCUSD spot OHLCV at
+a 4-hour timeframe, in UTC.
 
-For Phase 1, the canonical raw timeframe is 1 minute where reliable
-1-minute data is available.
-
-All higher timeframes must be derived from the canonical data.
-
-### Required fields
+The canonical CSV columns, in order, are:
 
 timestamp_open
-- UTC timestamp identifying the beginning of the candle.
-- Primary time identifier.
-
 timestamp_close
-- UTC timestamp identifying the end of the candle.
-
+datetime_utc
 symbol
-- Canonical trading symbol.
-- Example: BTCUSDT.
-
+base_asset
+quote_asset
 market_type
-- Market type represented by the observation.
-- Examples: spot, futures.
-
-source
-- Data source or venue.
-- Example: binance.
-
+venue
+provider
 timeframe
-- Candle interval.
-- Canonical Phase 1 value: 1m.
-
+is_complete
 open
-- First traded price during the candle.
-
 high
-- Highest traded price during the candle.
-
 low
-- Lowest traded price during the candle.
-
 close
-- Last traded price during the candle.
-
 volume_base
-- Traded volume expressed in the base asset.
 
-volume_quote
-- Traded volume expressed in the quote asset where supplied by
-  the source.
-
-trade_count
-- Number of trades represented by the candle where supplied by
-  the source.
-
-taker_buy_base_volume
-- Base-asset taker-buy volume where supplied by the source.
-
-taker_buy_quote_volume
-- Quote-asset taker-buy volume where supplied by the source.
-
+`timestamp_open` identifies the candle's UTC opening boundary.
+`timestamp_close` is the exclusive UTC end boundary and equals
+`timestamp_open + 14400` for the Phase 1 4-hour candles.
+`datetime_utc` is the UTC representation of `timestamp_open`.
+`venue` and `provider` identify the market venue and data provider;
+do not add a redundant `source` field.
+`is_complete` is true for every row in the canonical dataset.
+Only completed candles may be written.
 
 ### Data integrity rules
 
-1. timestamp_open must be unique for a given:
-   source + market_type + symbol + timeframe.
-
-2. All canonical timestamps are represented in UTC.
-
-3. Candles must be stored in chronological order.
-
-4. high must be greater than or equal to open and close.
-
-5. low must be less than or equal to open and close.
-
-6. high must be greater than or equal to low.
-
-7. Prices must be positive.
-
-8. Volumes and trade counts cannot be negative.
-
-9. Missing candles must not silently be filled with synthetic market
-   observations.
-
-10. Duplicate candles must be detected and reported.
-
-11. Incomplete candles must not be treated as completed observations.
-
-12. Raw source files must remain unchanged after download.
-
+1. `timestamp_open` must be unique for a given venue, market type,
+   symbol, and timeframe.
+2. All canonical timestamps are UTC, and candles are stored in
+   chronological order.
+3. Prices must be finite and greater than zero.
+4. `high` must be greater than or equal to open, close, and low.
+   `low` must be less than or equal to open and close.
+5. Volume must be finite and non-negative.
+6. Misaligned timestamps, conflicting duplicate candles, invalid
+   OHLC relationships, invalid prices, negative volume, and
+   incomplete candles block canonical CSV output.
+7. Missing candles must be detected and reported, but never silently
+   filled with fabricated market observations.
+8. Exact identical duplicates may be reported and removed before
+   final validation.
+9. Raw source files must remain unchanged after download.
 
 ### Raw versus canonical data
 
-Raw source data:
-
-data/raw/
-
-The exact downloaded source data is preserved here without modification.
-
-Canonical cleaned data:
-
-data/processed/
-
+Raw source data belongs in `data/raw/` and must be preserved without
+modification. Canonical cleaned data belongs in `data/processed/`.
 The application converts source-specific raw data into the canonical
-schema.
-
-Derived timeframes are generated from canonical lower-timeframe data
-rather than manually edited.
-
+schema. Derived timeframes must be generated reproducibly from
+canonical data.
 
 ### Higher-timeframe aggregation
 
@@ -156,27 +104,13 @@ taker_buy_quote_volume   = sum
 
 Derived candle boundaries must be explicitly defined and reproducible.
 
-
 ### ML rule
 
 The canonical dataset contains market observations only.
-
-ML-derived information such as:
-
-returns
-RSI
-moving averages
-volatility
-normalised prices
-embeddings
-cluster IDs
-future returns
-future classifications
-model predictions
-
-must NOT be written into the canonical raw market dataset.
-
-These belong in separate feature, label, or model-output datasets.
-
-This separation is required to reduce accidental future-data leakage
-and keep the underlying market observations reproducible.
+ML-derived information such as returns, indicators, volatility,
+normalised prices, embeddings, cluster IDs, future returns,
+classifications, and model predictions must NOT be written into the
+canonical market dataset. These belong in separate feature, label,
+or model-output datasets. This separation reduces accidental
+future-data leakage and keeps the underlying market observations
+reproducible.

@@ -186,6 +186,35 @@ class TestCharacterizeClusters(unittest.TestCase):
         self.assertFalse(report["methods"]["future_returns_or_outcome_labels_used"])
         self.assertEqual(len(report["clusters"]), 8)
 
+    def test_mean_and_median_window_returns_are_calculated_separately(self):
+        self.records.append(
+            {
+                "window_id": "window-2013",
+                "cluster": 0,
+                "start": 540,
+                "timestamp": int(
+                    datetime(2013, 1, 1, tzinfo=timezone.utc).timestamp()
+                ),
+                "values": candle_window(1.0, 1.4, 0.9, 1.0, 1.4),
+            }
+        )
+        self.write_inputs()
+
+        report_path = self.run_characterization()
+        cluster = json.loads(report_path.read_text(encoding="utf-8"))["clusters"][0]
+        expected_mean = (50.0 + 20.0 + 40.0) / 3
+        expected_median = 40.0
+
+        self.assertNotEqual(expected_mean, expected_median)
+        self.assertAlmostEqual(
+            cluster["mean_window_price_change_percent"],
+            expected_mean,
+        )
+        self.assertAlmostEqual(
+            cluster["median_window_price_change_percent"],
+            expected_median,
+        )
+
     def test_inconsistent_assignment_provenance_is_rejected(self):
         with self.assignments_path.open(encoding="utf-8") as assignment_file:
             rows = list(csv.DictReader(assignment_file))

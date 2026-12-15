@@ -310,3 +310,31 @@ Reason:
 
 Report what followed historically similar episodes while strictly
 separating outcome inspection from all match-selection operations.
+
+## D011 - Exploratory K-Means Clustering Baseline
+
+Status: Approved
+
+Decision:
+
+Fit one scikit-learn K-means baseline with `K=8` to each existing
+normalized 60-candle OHLC window flattened in candle order and
+`[open, high, low, close]` field order. Do not apply additional scaling,
+weighting, volume, or future outcomes. Use a fixed random seed and a
+single native computation thread for repeatable output. Retain window
+assignments with source provenance, centroids reshaped to 60 × 4, cluster
+sizes, inertia, settings, and input hashes in a separate clustering output
+directory.
+
+Report raw window counts alongside a simple maximal set of
+non-overlapping source-row windows per cluster. Stride-one windows overlap
+heavily, so raw membership counts are not independent episode counts.
+Clusters are exploratory groups only; this baseline does not claim
+predictive value or that the groups are true market patterns. Future
+outcomes must not influence fitting or cluster labeling.
+
+Reason:
+
+Establish a reproducible, interpretable unsupervised baseline for the
+accepted normalized-window dataset without changing canonical data or the
+Week 2 pipeline.

@@ -330,8 +330,12 @@ Report raw window counts alongside a simple maximal set of
 non-overlapping source-row windows per cluster. Stride-one windows overlap
 heavily, so raw membership counts are not independent episode counts.
 Clusters are exploratory groups only; this baseline does not claim
-predictive value or that the groups are true market patterns. Future
-outcomes must not influence fitting or cluster labeling.
+predictive value or that the groups are true market patterns. Future outcome
+candles are not directly included as features in individual clustering
+windows. However, K-Means centroids are fitted using the full historical
+dataset, so earlier cluster assignments may be influenced by later historical
+observations. Results are EXPLORATORY / IN-SAMPLE; this does not rule out
+look-ahead influence or establish predictive validity.
 
 Reason:
 

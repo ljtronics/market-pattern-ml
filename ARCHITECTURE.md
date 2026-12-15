@@ -179,6 +179,28 @@ canonical dataset ends first. Missing candles are never skipped,
 interpolated, or fabricated. These retrospective outcomes are not
 predictions or trading signals and are stored only outside canonical data.
 
+### Cluster-conditioned post-window outcomes
+
+For descriptive Week 4 analysis, reuse the accepted seed-42 K=8 window
+assignments without retraining. For every manifest window, take the close of
+its final candle as the baseline and calculate returns to the 1st, 3rd, and
+6th subsequent H4 closes. Exclude an outcome if the canonical source ends
+before the target candle or if any intervening candle boundary is not H4
+continuous. Record exclusions by horizon and reason, and summarize valid
+returns separately for each cluster and horizon using mean, median,
+percentage positive, and population standard deviation.
+
+Store per-window outcomes, cluster summaries, and input provenance under
+`data/processed/cluster_outcomes/`, separate from accepted assignments,
+manifest, and canonical data. These results are exploratory and in-sample:
+future outcome candles are not directly included as features in individual
+clustering windows, but K-Means centroids were fitted using the full
+historical dataset, so earlier cluster assignments may be influenced by later
+historical observations. Results are EXPLORATORY / IN-SAMPLE; this does not
+rule out look-ahead influence or establish predictive validity. Windows
+overlap heavily and observations are not independent. Do not infer
+statistical significance or predictive usefulness from these summaries.
+
 ### ML rule
 
 The canonical dataset contains market observations only.

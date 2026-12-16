@@ -201,6 +201,129 @@ rule out look-ahead influence or establish predictive validity. Windows
 overlap heavily and observations are not independent. Do not infer
 statistical significance or predictive usefulness from these summaries.
 
+### Chronological K-Means validation
+
+The accepted seed-42 K=8 model fitted on all 31,513 windows remains the
+historical descriptive baseline and its outputs are not modified. A separate
+experiment provides chronological, leakage-controlled descriptive
+assignments.
+
+#### Split contract
+
+Read the canonical candles in their validated ascending `timestamp_open`
+order. For `N` canonical data rows (excluding the CSV header), set
+`b1 = floor(0.70 * N)` and `b2 = floor(0.85 * N)`. Define the training,
+validation, and test source-row intervals as `[0, b1)`, `[b1, b2)`, and
+`[b2, N)`. Store the canonical SHA-256, zero-based interval bounds, and UTC
+timestamps of the first row in each interval and the final exclusive candle
+close in experiment provenance. These proportions are of observed candle
+rows, not elapsed calendar time; missing intervals remain missing.
+
+Assign a manifest window to a partition only if its full half-open source
+range `[source_start_row, source_end_row_exclusive)` is contained in that
+partition's row interval. Exclude and report windows that cross a boundary.
+This keeps feature candles disjoint across partitions. Sliding windows may
+overlap one another within a partition; preserve them for the baseline, but
+report raw counts separately from non-overlapping episode counts.
+
+Within-partition feature-window overlap is dependence between samples, not
+by itself future-outcome leakage. Leakage occurs if future outcome candles
+enter a feature or fitted preprocessing/model input, or if an outcome target
+crosses its assigned partition. The window and outcome rules below prevent
+those cases.
+
+For the current 33,460-row canonical file, row intervals are `[0, 23422)`,
+`[23422, 28441)`, and `[28441, 33460)`. The validation and test partitions
+begin at `2022-05-13T16:00:00Z` and `2024-08-28T00:00:00Z`, respectively.
+Training begins at `2011-09-01T04:00:00Z`; the final exclusive close is
+`2026-12-13T04:00:00Z`. The current manifest
+contains 22,006, 4,665, and 4,724 whole feature windows in those partitions,
+respectively, with 118 crossing windows excluded. These are derived
+snapshot values, not constants; recalculate and record them from the
+checksummed canonical input and manifest.
+
+#### Features and model
+
+Reuse D006 normalization unchanged: divide each candle's OHLC by that
+individual window's first close. It uses no global or cross-window
+statistics, so validation and test normalization requires no fitted
+statistics. Do not change the normalized dataset or accepted outputs. Any
+future transformation with learned parameters must fit on training windows
+only and be frozen before held-out assignment.
+
+Fit K-Means with K=8 on training windows only, using the accepted seed-42
+configuration (`n_init=10`, `max_iter=300`, `tol=1e-4`, k-means++/Lloyd,
+one native thread). Persist centroids, model settings, and input provenance
+separately from `data/processed/kmeans_k8/`. Use that fitted model's frozen
+centroids to assign train, validation, and test windows; no held-out
+partition may be used for fitting or centroid updates. The training
+assignments are produced by the fitted model; validation and test use
+prediction/nearest-centroid assignment only.
+
+#### Partition-bounded outcomes
+
+For a window with source rows `[s, e)`, use the close at `e - 1` as the
+baseline. At horizons `h = 1, 3, 6`, calculate
+`close[e + h - 1] / close[e - 1] - 1`. Accept the outcome only when the
+target row is within the same partition and every intervening
+`timestamp_open` advances by exactly 14,400 seconds. Never skip or fill a
+missing H4 candle. Persist valid outcomes and exclusions separately from
+canonical candles and record exclusion counts by horizon and reason
+(partition/end boundary or missing H4 interval). A training outcome that
+would reach validation is excluded; validation and test outcomes likewise
+cannot cross their own partition ends.
+
+Outcome values are downstream descriptive labels, never K-Means features,
+fit inputs, normalization inputs, or grounds for changing centroids. Do not
+use validation or test outcome summaries to fit or tune this experiment.
+If later work introduces choices informed by validation, declare those
+choices before opening the test outcomes; test remains the final untouched
+descriptive partition.
+
+#### Reporting and comparison
+
+For each partition and frozen-model cluster, report feature-window count and
+share, non-overlapping episode count, outcome valid/excluded counts, and
+return mean, median, positive-return percentage, population standard
+deviation, quantiles (at least P05/P95), and a 5%-trimmed-mean sensitivity.
+Include calendar-year cluster shares and timestamp coverage to make regime
+composition visible. Preserve raw overlapping-window summaries, but show
+non-overlapping-window sensitivity separately; adjacent outcomes also
+overlap, so neither count represents independent samples. Small clusters
+and outliers must remain visible through counts and robust summaries; do
+not suppress them or imply significance.
+
+Cluster IDs are arbitrary per fit. Do not equate chronological cluster
+numbers with the existing global cluster IDs 0–7. On shared window IDs,
+show a contingency table and adjusted Rand index (label-permutation
+invariant) as descriptive agreement measures; the globally fitted labels
+are not leakage-free. Report outcome summaries under each model's own
+cluster assignments rather than claiming matched cluster identities.
+Assess seed stability with pairwise adjusted Rand index for K=8 fits using
+seeds 42–46 on training windows only; seed 42 is the primary run, and
+validation/test outcomes do not choose a seed. Report held-out cluster
+sizes and assignment-distance summaries to describe temporal changes
+without refitting on those periods. Make no statistical-significance or
+predictive-performance claims.
+
+#### Developer implementation sequence
+
+1. Add a deterministic split planner that derives row boundaries,
+   timestamps, and source provenance; test flooring, half-open ranges, and
+   small/empty boundary cases.
+2. Select whole manifest windows by source-row containment, count purged
+   boundary windows, and test that no feature rows are shared across
+   partitions, including around missing-candle gaps.
+3. Fit the seed-42 model on training windows only, persist its centroids and
+   metadata separately, and assign each partition without refitting; test
+   fit input membership and frozen-centroid assignments.
+4. Add horizon outcome generation with partition bounds and H4 continuity;
+   test horizons 1/3/6, boundary censoring, gaps, and end-of-data exclusions.
+5. Add descriptive summaries and historical-baseline comparison/stability
+   reports (counts, robust return metrics, annual shares, contingency/ARI,
+   and non-overlap sensitivity); test label permutation invariance and
+   overlapping-interval handling.
+
 ### ML rule
 
 The canonical dataset contains market observations only.

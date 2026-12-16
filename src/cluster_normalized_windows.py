@@ -31,6 +31,15 @@ RANDOM_SEED = 42
 N_INIT = 10
 MAX_ITER = 300
 TOLERANCE = 1e-4
+KMEANS_SETTINGS = {
+    "n_clusters": N_CLUSTERS,
+    "random_state": RANDOM_SEED,
+    "n_init": N_INIT,
+    "max_iter": MAX_ITER,
+    "tol": TOLERANCE,
+    "init": "k-means++",
+    "algorithm": "lloyd",
+}
 DEFAULT_OUTPUT_DIRECTORY = (
     PROJECT_ROOT / "data" / "processed" / "kmeans_k8"
 )
@@ -330,15 +339,7 @@ def cluster_normalized_windows(
     if not np.isfinite(matrix).all():
         raise ClusteringError("Input matrix contains non-finite values")
 
-    settings = {
-        "n_clusters": N_CLUSTERS,
-        "random_state": RANDOM_SEED,
-        "n_init": N_INIT,
-        "max_iter": MAX_ITER,
-        "tol": TOLERANCE,
-        "init": "k-means++",
-        "algorithm": "lloyd",
-    }
+    settings = KMEANS_SETTINGS.copy()
     model = KMeans(**settings)
     with threadpool_limits(limits=1):
         labels = model.fit_predict(matrix)

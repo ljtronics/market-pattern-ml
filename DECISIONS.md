@@ -342,3 +342,48 @@ Reason:
 Establish a reproducible, interpretable unsupervised baseline for the
 accepted normalized-window dataset without changing canonical data or the
 Week 2 pipeline.
+
+## D012 - Leakage-Controlled Chronological K-Means Validation
+
+Status: Approved
+
+Decision:
+
+Keep the accepted full-history seed-42 K=8 result unchanged as a
+descriptive baseline. For a separate experiment, split ordered canonical
+rows at `floor(0.70 * N)` and `floor(0.85 * N)` into half-open 70/15/15
+training, validation, and test intervals. Admit only windows wholly
+contained in one interval; count and exclude boundary-crossing windows.
+Record the canonical checksum, row bounds, and UTC boundaries.
+
+On the current 33,460-row dataset, cuts are rows 23,422 and 28,441
+(2022-05-13T16:00:00Z and 2024-08-28T00:00:00Z); 22,006/4,665/4,724
+windows are retained and 118 are excluded. Recompute these snapshot values
+from the input rather than hard-coding them.
+
+Reuse D006's per-window first-close normalization. Fit K=8 with the
+accepted seed-42 settings on training windows only, persist and freeze the
+centroids, then assign validation/test without fitting. Keep new outputs
+separate from the global baseline. Calculate 1/3/6-candle close returns
+only when target and intervening candles remain H4-contiguous within the
+same partition; exclude and count boundary and gap cases. Outcomes do not
+influence fitting, preprocessing, assignment, or test-stage decisions.
+
+Report partition/cluster sample sizes, outcome distributions and
+exclusions, calendar-year cluster shares, outlier-sensitive summaries,
+and non-overlapping-window sensitivity. Compare labels across model runs
+using same-window contingency tables and label-invariant adjusted Rand
+index, never assumed cluster-ID equivalence. Assess seed stability using
+training-only fits with seeds 42–46; seed 42 is primary. Make no
+significance or predictive-performance claims.
+
+The full contract and implementation sequence are in the
+“Chronological K-Means validation” section of `ARCHITECTURE.md`.
+
+Reason:
+
+The existing global centroids use future historical observations relative
+to early windows. Strict row partitions, whole-window containment,
+training-only fitting, frozen-centroid assignment, and partition-bounded
+outcomes provide a simple chronological descriptive framework without
+changing accepted outputs or implying predictive validity.

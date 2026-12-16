@@ -387,3 +387,121 @@ to early windows. Strict row partitions, whole-window containment,
 training-only fitting, frozen-centroid assignment, and partition-bounded
 outcomes provide a simple chronological descriptive framework without
 changing accepted outputs or implying predictive validity.
+
+## D013 - Final Out-of-Sample Outcome Evaluation Protocol
+
+Status: Approved
+
+Decision:
+
+Freeze the final TEST evaluation protocol before any TEST outcome is opened.
+The protocol below applies to the frozen training-only seed-42 K=8 model,
+its existing TRAIN/VALIDATION outcomes, and the future TEST outcome evaluation.
+
+Primary horizon:
+
+- Use 6 H4 candles (24 hours) as the primary descriptive horizon.
+- Use 1 candle (4 hours) and 3 candles (12 hours) only as secondary
+  comparisons.
+- For every window, use the close-to-close formula
+  `(future_close / window_final_close) - 1`.
+- Retain the partition-boundary and H4-continuity exclusion rules already
+  approved in D012. Report valid and excluded counts for every partition,
+  cluster, and horizon.
+
+Primary exact summary fields:
+
+- membership count and cluster share;
+- valid outcome count and excluded outcome count;
+- arithmetic mean;
+- median;
+- 5% trimmed mean, removing `floor(n * 0.05)` observations from each tail;
+- positive-return percentage, with a return positive only when `> 0`;
+- population standard deviation;
+- P05, P25, P50, P75, and P95 using linear-interpolation Type 7;
+- first and final timestamp coverage.
+
+Benchmarks:
+
+- Overall partition benchmark: all valid windows in TRAIN, VALIDATION, or TEST
+  with no cluster filter, using the same horizon and exclusion rules.
+- Cluster benchmark: valid windows assigned to the same frozen-model cluster,
+  separately for TRAIN, VALIDATION, and TEST.
+- Historical benchmark: compare TEST only after final evaluation against
+  frozen TRAIN and VALIDATION summaries for the same cluster and horizon,
+  while reporting TEST as an untouched descriptive partition.
+- The full-history K=8 labels remain a separate exploratory baseline only.
+  Do not equate its cluster numbers with chronological cluster numbers.
+- Calendar-year (UTC) membership shares and return summaries describe
+  historical regime differences. Year groups may be empty or uneven.
+
+Small-cluster conventions:
+
+- Empty cluster: report count zero, valid observations zero, and all return
+  statistics as unavailable; do not impute values.
+- Fewer than 30 valid observations: report every configured statistic and
+  label the cluster `insufficient observations` at that horizon.
+- 30–99 valid observations: report every configured statistic and label the
+  cluster `limited sample (30-99)`; do not suppress outliers or claim
+  significance.
+- 100 or more valid observations: report every configured statistic normally.
+- These thresholds are descriptive reporting conventions, not significance
+  thresholds.
+
+Overlap sensitivity:
+
+- Preserve the raw stride-one overlapping-window summaries as the default
+  view.
+- Independently, greedily form a non-overlapping episode set within each
+  cluster, not globally across clusters.
+- Sort candidate windows for the cluster by source start row ascending, then
+  `window_id` ascending; accept a window if and only if its half-open source
+  row range does not overlap an accepted range.
+- Use this same greedy selection at every horizon. Recompute means, medians,
+  trimmed means, positive percentages, percentiles, population standard
+  deviation, counts, exclusions, and timestamp coverage for the accepted set.
+- Use the same source-row rule for TRAIN, VALIDATION, and TEST.
+- Feature-window non-overlap reduces dependence between feature episodes but
+  does not make overlapping forward outcome intervals independent.
+
+Descriptive classification:
+
+- `stable historical behaviour`: at least 30 valid primary-horizon
+  observations in each of TRAIN and VALIDATION for the cluster; arithmetic
+  mean, median, and 5% trimmed mean have the same sign; and the TRAIN and
+  VALIDATION sign patterns do not reverse at the 24-hour horizon.
+- `unstable historical behaviour`: at least 30 valid primary-horizon
+  observations are available, but the sign of mean, median, or trimmed mean
+  disagrees, or TRAIN and VALIDATION sign patterns reverse. It may also be
+  used for large regime differences described in the same-year or overall
+  benchmark tables.
+- `insufficient observations`: fewer than 30 valid primary-horizon
+  observations, or no non-overlapping episodes available for a cluster.
+- `sensitive to extreme returns`: the absolute difference between arithmetic
+  mean and 5% trimmed mean is at least 0.01 return units (1 percentage point),
+  or median and mean disagree in sign. This is a descriptive flag only.
+- Large benchmark differences are descriptive if the absolute mean difference
+  is at least 0.01 and/or positive-return-rate difference is at least 10
+  percentage points, mirroring D012. These are not significance thresholds.
+- Do not calculate confidence intervals or statistical significance, and do
+  not claim predictive performance, a profitable strategy, or true cluster
+  identities.
+
+TEST isolation:
+
+- Do not open, parse, or calculate outcomes from TEST candles until the
+  protocol and this decision are frozen and independent protocol verification
+  is complete.
+- Do not use TEST membership counts or TEST summary values to tune or
+  reinterpret the thresholds in this protocol.
+- Do not fit, refit, modify, or reassign the frozen model or centroids.
+- Do not modify K-Means parameters, split boundaries, or cluster IDs.
+- Store all final TEST outputs separately and mark them as final
+  out-of-sample descriptive results.
+
+Reason:
+
+This protocol reports a primary 24-hour horizon, comparable secondary and
+benchmark summaries, robust and small-sample behavior, and overlap sensitivity
+without confusing descriptive consistency with predictive validity or
+statistical significance. It also prevents TEST-driven protocol changes.

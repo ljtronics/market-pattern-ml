@@ -324,6 +324,70 @@ predictive-performance claims.
    and non-overlap sensitivity); test label permutation invariance and
    overlapping-interval handling.
 
+### Final out-of-sample evaluation protocol
+
+Primary output:
+
+- The 24-hour horizon (horizon 6) is the primary descriptive table.
+- Horizon 1 and horizon 3 are secondary comparison columns in the same
+  partition/cluster output rather than separate performance claims.
+- For each partition and cluster, output membership count/share, valid and
+  excluded outcome counts, arithmetic mean, median, 5% trimmed mean,
+  positive-return percentage, population standard deviation, P05/P25/P50/
+  P75/P95, and UTC timestamp coverage.
+- For each partition, also output an unclustered overall distribution using
+  the identical horizon and exclusion rules.
+
+Benchmarks and historical comparison:
+
+- Overall partition returns, cluster-conditioned returns, and frozen TRAIN/
+  VALIDATION summaries are benchmarked against the same horizon and valid-
+  observation rules. Cluster IDs remain fit-local and are not assumed to
+  describe the same market regime across fits.
+- Calendar-year cluster shares and cluster return summaries are the historical
+  regime-difference view.
+- TEST comparisons against TRAIN/VALIDATION occur only after TEST outcomes
+  have become eligible for final evaluation.
+
+Small-cluster and overlap handling:
+
+- Empty clusters remain explicit rows with unavailable return fields.
+- Fewer than 30 valid observations receive the insufficient label; 30–99
+  receive the limited-sample label. Both rules are reporting conventions,
+  not significance thresholds.
+- For the within-cluster non-overlapping sensitivity view, sort within each
+  cluster by source start row and then window ID, then greedily accept
+  pairwise source-range-disjoint windows. Recalculate all summary fields.
+- Raw overlapping summaries are retained because stride-one feature windows
+  are dependent. Non-overlap sensitivity never converts observations into
+  independent forward outcomes.
+
+Descriptive criteria and isolation:
+
+- Stability, instability, insufficient-observation, and extreme-return
+  sensitivity labels follow D013. Large differences and sample thresholds
+  are descriptive conventions only.
+- No significance test or predictive-performance claim is permitted.
+- TEST output data is not accessed during protocol implementation or
+  independent verification. Protocol verification uses TRAIN/VALIDATION,
+  fixtures, or synthetic data only.
+
+#### Final implementation plan
+
+1. Protocol implementation: add the reporting contract only after the
+   existing frozen model and TRAIN/VALIDATION artifacts are fixed. Implement
+   deterministic summary, benchmark, small-cluster, calendar-year, and
+   within-cluster non-overlap logic without reading TEST outcomes or changing
+   model code.
+2. Independent protocol verification: review hashes and diffs, run synthetic
+   fixtures and TRAIN/VALIDATION-only checks, verify horizon formulas,
+   percentile/trimmed-mean rules, empty and small cluster rows, deterministic
+   greedy overlap selection, exclusions, and TEST isolation. Do not inspect
+   TEST return statistics.
+3. Final TEST outcome evaluation: after independent verification is signed off,
+   add the frozen TEST outcome calculation and report only the D013 fields and
+   comparisons. No model or protocol retuning is allowed in this phase.
+
 ### ML rule
 
 The canonical dataset contains market observations only.

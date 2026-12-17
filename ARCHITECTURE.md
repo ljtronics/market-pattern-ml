@@ -388,6 +388,110 @@ Descriptive criteria and isolation:
    add the frozen TEST outcome calculation and report only the D013 fields and
    comparisons. No model or protocol retuning is allowed in this phase.
 
+### First autoencoder representation
+
+The first learned representation is a CPU-trained PyTorch fully connected
+autoencoder over the existing D006 normalized windows. It consumes exactly
+60 candles × 4 OHLC values, flattened candle-major in `[open, high, low,
+close]` order (240 float32 values). Each candle's OHLC is divided by that
+window's first candle close; volume is excluded and the first normalized
+close is 1.0. It does not change canonical data, normalization, chronological
+partitions, or accepted K-Means artifacts.
+
+#### Model and training contract
+
+Use `240 -> 128 -> 64 -> 16 -> 64 -> 128 -> 240`. Apply ReLU after the
+128- and 64-unit encoder layers and 64- and 128-unit decoder layers. The
+16-dimensional latent layer and output layer are linear; a bounded output
+activation is inappropriate because normalized OHLC values are not bounded
+above by one. Train with elementwise mean squared error averaged across
+features and samples, using Adam at learning rate `0.001`.
+
+Use TRAIN windows only for gradient updates. Shuffle TRAIN with a seeded
+sampler; keep the final partial batch. VALIDATION is evaluated without
+gradients after each epoch and is used only for early stopping and checkpoint
+selection. Use batch size 256, maximum 200 epochs, patience 15, minimum
+validation-loss improvement `1e-6`, and restore the best validation
+checkpoint. No TEST data or outcomes may influence training, tuning,
+stopping, or architecture decisions.
+
+Use seed 42 for Python, NumPy, PyTorch, and the training sampler. Enable
+PyTorch deterministic algorithms, CPU execution, and one CPU thread. Capture
+the CPU and exact dependency versions because deterministic operations do
+not guarantee bit-identical results across different software or hardware.
+Initial implementation target: Python 3.12.1, CPU PyTorch 2.6.0, NumPy
+1.26.4, and scikit-learn 1.9.1; record the exact installed versions,
+including threadpoolctl, in each run.
+
+#### Inputs, artifacts, and inference
+
+Read the accepted normalized-window representation and select windows wholly
+contained in the D012 TRAIN and VALIDATION intervals. Retain the accepted
+window IDs and source-row provenance. Verify the input checksum against the
+manifest and assert 60 ordered OHLC quadruples per window before flattening.
+Do not rewrite or copy modified data into canonical or accepted output files.
+
+Write new artifacts only under `data/processed/autoencoder_16/`. The
+checkpoint must include the model `state_dict` and run metadata: architecture,
+training settings, seed/deterministic settings, best epoch and validation
+loss, exact dependency versions and CPU details, canonical/manifest/
+normalized-input hashes, partition row boundaries, feature order, and
+normalization definition. Keep human-readable metadata alongside the
+checkpoint. Inference loads that checkpoint, checks input provenance and
+feature ordering, calls `eval()` under no-gradient execution on CPU, and
+fails with the associated window ID if any input, reconstruction, or latent
+value is non-finite.
+
+The encoder emits exactly 16 float32 values per window. Persist latent
+vectors with `window_id` and partition in a deterministic, separate artifact,
+in input order. The initial extraction covers TRAIN and VALIDATION. Do not
+access TEST outcomes for training or validation of this representation.
+
+#### Evaluation and later baseline comparison
+
+For the best checkpoint, report average feature-wise reconstruction MSE on
+TRAIN and VALIDATION, with the metric definition and sample counts. Include
+preselected TRAIN and VALIDATION window IDs with original and reconstructed
+60 × 4 sequences (or equivalent aligned values), not examples selected
+because they look favorable. Verify reconstruction shape, 16-dimensional
+latent shape, ID alignment, feature order, and finite values. These checks
+and reconstruction metrics describe representation fit only; they do not
+establish predictive utility.
+
+Later compare the four methods on shared eligible windows:
+
+- A. Existing 240-feature Euclidean distance, preserving D007/D008 ordering,
+  tie-breaking, and source-range overlap exclusions.
+- B. Existing 240-feature K=8 K-Means outputs, unchanged; where a
+  chronological comparison is needed, use the D012 TRAIN-fitted frozen
+  model and its assignments.
+- C. Euclidean distance between 16-dimensional encoder outputs, with the
+  same query-window and source-range exclusions as A.
+- D. K=8 K-Means fitted only on TRAIN latent vectors, then frozen for
+  VALIDATION assignment.
+
+Keep each method's artifacts and metrics distinct. Compare only the same
+window IDs and do not infer predictive usefulness from reconstruction error,
+distance, cluster membership, or agreement with an existing clustering.
+Because D013 TEST outcomes have already been examined, they are not a fresh
+untouched holdout for this model. Any future predictive generalisation claim
+requires a suitable new evaluation period that has not been used for model
+development or outcome inspection.
+
+#### Implementation sequence
+
+1. **4B-2 — Autoencoder implementation:** define the model/configuration and
+   checkpoint interface; test dimensions, forward shape, and checkpoint
+   round-trip.
+2. **4B-3 — Training and reconstruction:** train on TRAIN, select by
+   VALIDATION, and report losses/examples; test isolation and best-state
+   restoration.
+3. **4B-4 — Latent extraction:** save TRAIN/VALIDATION vectors with IDs;
+   test dimensions, order, provenance, and finite-value checks.
+4. **4B-5 — Representation verification:** independently verify saved
+   reconstructions/latents against source windows and checkpoint metadata
+   without using TEST outcomes.
+
 ### ML rule
 
 The canonical dataset contains market observations only.

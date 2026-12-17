@@ -505,3 +505,80 @@ This protocol reports a primary 24-hour horizon, comparable secondary and
 benchmark summaries, robust and small-sample behavior, and overlap sensitivity
 without confusing descriptive consistency with predictive validity or
 statistical significance. It also prevents TEST-driven protocol changes.
+
+## D014 - First Autoencoder Representation
+
+Status: Approved
+
+Decision:
+
+Add a small, fully connected PyTorch autoencoder for the accepted normalized
+60-candle OHLC windows. Flatten each window in candle-major `[open, high, low,
+close]` order to 240 float32 inputs. Use the architecture
+`240 -> 128 -> 64 -> 16 -> 64 -> 128 -> 240`; apply ReLU after the 128- and
+64-unit encoder layers and 64- and 128-unit decoder layers. Keep the 16-unit
+latent layer and 240-unit output linear. Train with mean squared error over
+all 240 values and Adam (`lr=0.001`).
+
+Use batch size 256, at most 200 epochs, and validation-loss early stopping
+with patience 15, `min_delta=1e-6`, and restoration of the best validation
+checkpoint. Seed Python, NumPy, PyTorch, and the shuffled training sampler
+with 42. Train on CPU with deterministic PyTorch algorithms and one CPU
+thread. Keep the final partial batch.
+
+Use the accepted D012 chronological partitions and D006 normalized inputs
+unchanged: divide each candle's OHLC by that window's first candle close,
+preserving 60 candles and `[open, high, low, close]` order; exclude volume.
+Fit model parameters using TRAIN only. Use VALIDATION only for early stopping
+and selection of the best checkpoint. TEST is excluded from training, tuning,
+early stopping, and architecture selection. Do not modify canonical data,
+normalized windows, split artifacts, or accepted K-Means outputs; place new
+model artifacts separately under
+`data/processed/autoencoder_16/`.
+
+Save a PyTorch checkpoint containing the model state dictionary and run
+metadata: architecture/configuration, seed and deterministic settings,
+selected epoch and validation loss, Python/PyTorch/NumPy/scikit-learn/
+threadpoolctl versions, CPU details, input and manifest SHA-256 hashes,
+partition boundaries and window counts, and feature/normalization
+definitions. Record the exact CPU PyTorch build used; target Python 3.12.1,
+PyTorch 2.6.0, NumPy 1.26.4, and scikit-learn 1.9.1 for the initial
+implementation environment.
+
+The encoder returns one 16-dimensional vector per input window. Save vectors
+with their `window_id` and partition in a separate deterministic artifact,
+preserving input order. Validate the 60-by-4 shape, feature order, IDs,
+source hashes, and finiteness before training and inference; fail with the
+affected window ID on non-finite input or output. Reproduce inference from
+the saved checkpoint/configuration using CPU, `eval()` mode, and no gradients.
+
+Report training and validation reconstruction MSE for the best checkpoint,
+plus fixed, identified TRAIN and VALIDATION reconstruction examples. Verify
+latent shape and finite values. Latent similarity uses unscaled Euclidean
+distance in 16 dimensions. Reconstruction quality and latent similarity are
+descriptive representation measures, not evidence of predictive usefulness.
+
+Keep the existing 240-feature Euclidean and K=8 K-Means results unchanged.
+Any later comparison must use shared eligible window IDs and consistent
+overlap exclusions. Fit any K-Means on latent vectors on TRAIN only and
+assign held-out partitions with frozen centroids. Do not treat the previously
+examined D013 TEST outcomes as a fresh untouched holdout; predictive
+generalisation claims require a suitable new, untouched evaluation period.
+
+Reason:
+
+This symmetric, compact baseline tests whether the accepted OHLC windows can
+be represented in 16 dimensions without introducing indicators, extra
+timeframes, or changes to accepted pipelines. Training-only fitting and
+validation-only selection preserve the chronological separation.
+
+Implementation sequence:
+
+1. 4B-2: Implement the model and deterministic configuration; test layer
+   dimensions, forward output shape, and checkpoint round-trip.
+2. 4B-3: Train from TRAIN and early-stop on VALIDATION; test data isolation,
+   loss reporting, and best-checkpoint restoration.
+3. 4B-4: Extract TRAIN and VALIDATION latent vectors with IDs; test 16-value
+   output, ordering, provenance, and non-finite rejection.
+4. 4B-5: Verify reconstruction and latent artifacts against source windows
+   and saved inference configuration, without accessing TEST outcomes.

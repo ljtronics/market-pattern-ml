@@ -470,13 +470,8 @@ Later compare the four methods on shared eligible windows:
 - D. K=8 K-Means fitted only on TRAIN latent vectors, then frozen for
   VALIDATION assignment.
 
-Keep each method's artifacts and metrics distinct. Compare only the same
-window IDs and do not infer predictive usefulness from reconstruction error,
-distance, cluster membership, or agreement with an existing clustering.
-Because D013 TEST outcomes have already been examined, they are not a fresh
-untouched holdout for this model. Any future predictive generalisation claim
-requires a suitable new evaluation period that has not been used for model
-development or outcome inspection.
+The approved comparison contract, fairness rules, and implementation
+sequence are in DECISIONS.md, D015.
 
 #### Implementation sequence
 
@@ -491,6 +486,84 @@ development or outcome inspection.
 4. **4B-5 — Representation verification:** independently verify saved
    reconstructions/latents against source windows and checkpoint metadata
    without using TEST outcomes.
+
+### 240D versus 16D comparison (Week 4C)
+
+Follow D015; use only the accepted D012 TRAIN and VALIDATION windows
+(22,006 and 4,665; 26,671 total). Require exact window-ID and order equality
+across all four methods. Do not read TEST data or outcomes, alter accepted
+240D models, or use outcomes to filter windows. Keep the four method outputs
+separate.
+
+For similarity, use all shared windows as the candidate pool and the same
+deterministic seed-42 sample of up to 256 query IDs per partition. Sort
+partition IDs; initialize one `numpy.random.default_rng(42)` and sample
+without replacement from TRAIN then VALIDATION; sort and persist each sample.
+Exclude the query and overlapping source ranges; greedily return ten mutually
+non-overlapping neighbours, ordered by distance then `window_id`. Report
+top-10 Jaccard overlap, mean Spearman rank correlation across common
+candidates, per-space distance quantiles, and the per-query nearest eligible
+distance/median eligible distance ratio summarized across queries. Repeat
+with a 60-source-row minimum gap (rows between the two
+half-open ranges) from the query to expose near-temporal-neighbour
+sensitivity. Time encoder inference and search separately on the same
+CPU/thread setup; report median of five post-warm-up runs and representation
+storage size. Raw distance magnitudes are not cross-space comparable.
+
+Fit the new K=8 latent model on TRAIN only with the accepted seed-42
+configuration (`n_init=10`, `max_iter=300`, `tol=1e-4`, k-means++/Lloyd,
+one native thread); assign VALIDATION with frozen centroids. Report cluster
+sizes and shares, validation share shifts and per-cluster nearest-centroid
+distance distributions, within-cluster mean squared distance per feature,
+and the within-cluster/total sum-of-squares ratio. The 4C-3 small-cluster
+flag (partition share strictly below 1%) is a
+descriptive reporting convention only; it does not affect cluster assignments,
+D013 classifications, model comparisons, or evaluation conclusions. D013
+small-sample labels are separate. For each representation,
+evaluate training-only seed 42–46 fits without replacing the accepted 240D
+result; report pairwise ARI on TRAIN and frozen VALIDATION assignments.
+Compare primary assignments by
+contingency table and label-invariant ARI. Any maximum-overlap label mapping
+is presentation-only. Report D014 restored-checkpoint evaluation reconstruction
+MSE from the accepted checkpoint metadata, latent coordinate
+variances and effective rank `exp(-sum(p * ln(p)))`, where `p` is each
+covariance eigenvalue divided by their sum; also report effective rank divided
+by representation width. Report cluster compactness separately. Treat the
+240D identity representation's zero reconstruction error as a lossless
+reference. Reconstruction MSE uses the same normalized input units; raw latent
+distances and dimension-dependent variances/compactness are not directly
+comparable.
+
+Reuse accepted outcomes with D013's unchanged horizons, partition-boundary
+and continuity exclusions, summary fields, small-sample conventions, and
+overlap sensitivity. Report each model's own clusters and identical
+unclustered TRAIN/VALIDATION partition benchmarks; keep the window cohort
+fixed regardless of outcome availability and report valid/excluded counts.
+Perform no TEST outcome calculation. With no relevance labels, retrieval
+overlap/rank agreement measures concordance, not which space retrieves
+better; report computational advantages separately. Assess compression by
+latent width and reconstruction distortion, clustering by stability,
+agreement and compactness, and outcome consistency by D013 summaries.
+Treat these as separate descriptive questions, not predictive claims or a
+combined score.
+
+#### Developer implementation sequence
+
+1. **4C-1 — Shared cohort:** validate checksummed TRAIN/VALIDATION manifest
+   IDs/counts and persist deterministic query IDs; test equality and TEST
+   exclusion.
+2. **4C-2 — Similarity comparison:** implement common candidate/query rules,
+   overlap handling, ranking/overlap metrics, distance summaries, temporal
+   sensitivity, and cost measurements.
+3. **4C-3 — Clustering comparison:** fit latent K-Means on TRAIN, assign
+   VALIDATION, and report sizes, stability, label-invariant agreement, and
+   compactness without modifying accepted 240D artifacts.
+4. **4C-4 — Representation and outcomes:** report D014 quality/variation
+   metrics and D013 TRAIN/VALIDATION descriptive outcomes.
+5. **4C-5 — Independent verification:** verify deterministic sampling,
+   shared IDs, overlap/tie rules, frozen assignments, label invariance,
+   outcome parity, and TEST isolation with synthetic and TRAIN/VALIDATION
+   data only. Do not begin Phase 2.
 
 ### ML rule
 

@@ -565,6 +565,39 @@ combined score.
    outcome parity, and TEST isolation with synthetic and TRAIN/VALIDATION
    data only. Do not begin Phase 2.
 
+### Phase 2A-1 walk-forward framework
+
+The approved initial protocol divides the existing VALIDATION row interval
+into five consecutive equal-row blocks using integer floor boundaries. Each
+fold trains on eligible TRAIN and earlier VALIDATION windows. Training
+windows and their partition-bounded labels must finish strictly before the
+block's first row; evaluation feature windows and their targets must be fully
+inside that block. Fold count and horizons are configurable; supported
+horizons are 1, 6, and 24 H4 candles. The last close-to-close return uses
+`close[e + h - 1] / close[e - 1] - 1`, excluding H4 gaps and partition
+boundaries. Insufficient folds fail instead of silently disappearing.
+
+Run `python -m src.walk_forward` to write the separate JSON manifest under
+`data/processed/walk_forward_2a_1/`. The command refuses to overwrite an
+existing manifest. It verifies the complete canonical file's SHA-256 as raw
+bytes, but parses candles only through the VALIDATION boundary; no TEST
+outcomes are opened or calculated. Manifests include input and ordered
+window-ID hashes, cutoffs, counts, and leakage checks. `load_inputs` and
+`generate_folds` expose the corresponding sample IDs, source ordinals, and
+returns for downstream research. Neither clusters nor fitted model states
+are included in a sample.
+
+This milestone fits no preprocessing or model. Only raw or independently
+first-close-normalized windows are suitable without per-fold fitting. Any
+future learned transformation must be fitted afresh on information available
+at the fold cutoff; the accepted 16D checkpoint and fitted K-Means states are
+not fold-time representations. Evaluation returns must be withheld from
+fitting and prediction until their target candles have closed. Within-fold
+overlapping windows and labels remain dependent: sample counts are not
+independent episode counts. Later folds use earlier VALIDATION labels, so
+VALIDATION is a rolling evaluation period, not an untouched holdout. D014
+also records that the previously examined TEST period is not a fresh holdout.
+
 ### ML rule
 
 The canonical dataset contains market observations only.

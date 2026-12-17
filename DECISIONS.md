@@ -695,3 +695,22 @@ stride-one windows and forward outcomes are dependent; temporal-gap
 exclusion is a sensitivity view, not a way to create independent samples;
 and no untouched holdout remains for this comparison. All results are
 descriptive.
+
+## D016 - Phase 2A-1 Walk-Forward Protocol
+
+Status: Approved by Lead for Task 2A-1
+
+Use the existing D012 TRAIN and VALIDATION partitions, with five consecutive
+equal-row VALIDATION blocks by default. Initially train on eligible TRAIN
+windows, then expand with earlier VALIDATION windows only after their labels
+are available. Require evaluation windows and targets to remain inside their
+block; exclude training feature overlap with the block and purge targets at
+or after the block start. Retain the D012 partition-boundary and continuity
+rules for all labels. Support horizons 1, 6, and 24 candles.
+
+Use raw or stateless per-window features only until a future task explicitly
+fits learned transformations independently at each cutoff. Do not reuse the
+accepted full-TRAIN K-Means or validation-selected autoencoder as historical
+fold-time model states. The framework does not train a model or evaluate TEST.
+VALIDATION is consequently a rolling evaluation period rather than an
+untouched holdout; overlapping samples are dependent.

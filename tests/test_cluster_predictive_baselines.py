@@ -26,6 +26,9 @@ STEP = 14_400
 
 
 class ClusterPredictiveTests(unittest.TestCase):
+    validation_end = 450
+    fold_count = 2
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
@@ -36,7 +39,7 @@ class ClusterPredictiveTests(unittest.TestCase):
         self.manifest = self.root / "folds.json"
         self.baseline = self.root / "baseline"
         self.output = self.root / "cluster"
-        train_end, validation_end = 150, 450
+        train_end, validation_end = 150, self.validation_end
         with self.canonical.open("w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(("timestamp_open", "timestamp_close", "open", "high", "low", "close"))
@@ -71,7 +74,7 @@ class ClusterPredictiveTests(unittest.TestCase):
                            "manifest_sha256": "fixture-manifest"},
         }), encoding="utf-8")
         manifest = build_manifest(self.canonical, self.boundaries, self.training,
-                                  self.validation, (1, 6, 24), 2)
+                                  self.validation, (1, 6, 24), self.fold_count)
         self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
         run_baselines(self.manifest, self.baseline, self.canonical, self.boundaries,
                       self.training, self.validation)

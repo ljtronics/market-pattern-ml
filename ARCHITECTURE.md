@@ -642,6 +642,20 @@ prohibited. TEST information must not be used for fitting, prediction,
 evaluation, tuning, or model selection. The rolling-validation and
 dependent-window limitations above continue to apply.
 
+### Walk-forward Ridge baseline (Task 2A-4)
+
+`python -m src.ridge_predictive_baseline` evaluates independent Ridge
+regressions for each accepted fold and horizon. Each StandardScaler and
+Ridge model is fitted only on eligible training windows and labels; features
+are the accepted first-close-normalized 60 x OHLC representation. Ordered
+evaluation cohorts and outcomes must match both earlier baselines. Outputs
+in `data/processed/walk_forward_2a_4/` include predictions, return metrics,
+configuration, provenance, and a comparison report. Pooled comparisons use
+the saved evaluation occurrences, by horizon and across horizons; RMSE pools
+squared errors and directional accuracy excludes zero realised returns. TEST
+features and outcomes are not parsed; full-file raw-byte hashing is only for
+provenance.
+
 ### ML rule
 
 The canonical dataset contains market observations only.

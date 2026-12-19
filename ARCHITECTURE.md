@@ -598,6 +598,50 @@ independent episode counts. Later folds use earlier VALIDATION labels, so
 VALIDATION is a rolling evaluation period, not an untouched holdout. D014
 also records that the previously examined TEST period is not a fresh holdout.
 
+#### Naive predictive baselines (Phase 2A-2)
+
+Run `python -m src.naive_baselines` to evaluate zero-return, fold-training
+historical-mean, and fold-training positive-rate baselines against the accepted
+`walk_forward_2a_1/folds.json` manifest. The implementation verifies the
+manifest against regenerated Phase 2A-1 fold records and requires exact
+provenance and ordered eligible window IDs. Statistics are fit separately for
+each fold and horizon using eligible training labels only. The optional fixed
+0.5 probability forecast is reported as a no-skill reference.
+
+Outputs are isolated under `data/processed/walk_forward_2a_2/`: per-sample
+predictions, per-fold/horizon metrics, reproducibility metadata, and a concise
+report. Directional accuracy excludes zero realised returns; zero predictions
+are incorrect for nonzero realised returns. Returns equal to zero are
+non-positive for classification. Log loss clips probabilities to
+`[1e-15, 1 - 1e-15]`. Metrics describe the rolling VALIDATION period, not an
+untouched holdout; overlapping samples are dependent. Input candles are parsed
+only through VALIDATION, and TEST outcomes are not accessed.
+
+#### Cluster-conditioned predictive baselines (Phase 2A-3)
+
+Run `python -m src.cluster_predictive_baselines` after the accepted fold and
+naive baseline outputs exist. It reconstructs the existing first-close
+normalized 60-by-4 OHLC representation from canonical TRAIN and VALIDATION
+rows, using the same normalization function. For each cutoff, one new K=8
+K-Means model is fitted on feature windows ending by that cutoff, without
+using labels or Phase 1 cluster assignments. Its centroids are frozen for
+all horizons and evaluation samples in that block.
+
+Each cluster's mean return and positive-return fraction use only eligible
+training labels for the corresponding horizon. Clusters with fewer than 30
+labels, and legitimately unavailable evaluation assignments, fall back to
+fold-wide training statistics; invalid features fail validation. Saved
+baseline predictions must match the regenerated evaluation IDs, outcomes,
+and training statistics exactly. Outputs under
+`data/processed/walk_forward_2a_3/` include predictions, cluster counts and
+statistics, fallback counts, baseline comparison metrics, provenance, and a
+descriptive report. Reading the entire canonical dataset as raw bytes solely
+for its SHA-256 provenance checksum is permitted. Parsing TEST candles,
+loading TEST features or assignments, and calculating TEST outcomes are
+prohibited. TEST information must not be used for fitting, prediction,
+evaluation, tuning, or model selection. The rolling-validation and
+dependent-window limitations above continue to apply.
+
 ### ML rule
 
 The canonical dataset contains market observations only.
